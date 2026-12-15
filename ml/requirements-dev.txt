@@ -2,7 +2,7 @@
 
 # Matches the SageMaker scikit-learn 1.9 container, so a model trained in the
 # tests unpickles the same way it would on an endpoint.
-scikit-learn==1.9.1
+scikit-learn==1.10.0
 pandas==3.1.2
 numpy==2.4.6
 joblib==1.6.0
