@@ -1,0 +1,21 @@
+.venv
+_pycache_/
+*.pyc
+.env
+.DS_Store
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+backend.hcl
+# Lock files belong to root modules only.
+infra/modules/**/.terraform.lock.hcl
+crash.log
+
+# Local-only archive of the retired OCI stack (state + config, never pushed)
+.archive/
+
+# Rendered manifests and other local build output
+.build/

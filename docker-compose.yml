@@ -1,0 +1,72 @@
+services:
+  app:
+    build: ./services/inference-api
+    container_name: aws-ml-platform-app
+    ports:
+      - "8000:8000"
+    environment:
+      # Locally the model server is Ollama, running natively on the host and
+      # reached through Docker's host alias. In the cluster the same image runs
+      # with LLM_PROVIDER=bedrock.
+      LLM_PROVIDER: openai
+      OPENAI_BASE_URL: http://host.docker.internal:11434/v1
+      DEFAULT_MODEL: llama3.2:3b
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDING_MODEL: all-minilm
+      RAG_MIN_SCORE: "0.25"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: aws-ml-platform-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    container_name: aws-ml-platform-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      # One dashboard definition for local and cluster: the Helm chart ships the same file.
+      - ./deploy/helm/inference-api/dashboards/inference-api.json:/etc/grafana/provisioning/dashboards/inference-api.json:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  loadgen:
+    build: ./loadgen
+    container_name: aws-ml-platform-loadgen
+    environment:
+      TARGET_URL: http://app:8000/generate
+      ASK_URL: http://app:8000/ask
+      REQUEST_INTERVAL_SECONDS: "20"
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    container_name: aws-ml-platform-qdrant
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    restart: unless-stopped
+
+volumes:
+  qdrant-data:
+  prometheus-data:
+  grafana-data:

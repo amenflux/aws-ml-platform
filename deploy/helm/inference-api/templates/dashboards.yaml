@@ -1,0 +1,22 @@
+{{- if .Values.dashboards.enabled }}
+# Picked up by the Grafana sidecar in kube-prometheus-stack, which watches
+# every namespace for ConfigMaps carrying the grafana_dashboard label.
+{{- range $path, $_ := .Files.Glob "dashboards/*.json" }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "dashboard-%s" (base $path | trimSuffix ".json") }}
+  labels:
+    {{- include "inference-api.labels" $ | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  {{- /* Plain string replacement, not tpl: Grafana's own {{ }} legends must pass through untouched. */}}
+  {{ base $path }}: |-
+    {{- $.Files.Get $path
+        | replace "__CHAT_MODEL__" $.Values.config.DEFAULT_MODEL
+        | replace "__CLAIMS_ENDPOINT__" $.Values.config.CLAIMS_ENDPOINT_NAME
+        | replace "__METRIC_NAMESPACE__" $.Values.driftJob.metricNamespace
+        | nindent 4 }}
+{{- end }}
+{{- end }}

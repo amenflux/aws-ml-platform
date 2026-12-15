@@ -1,0 +1,71 @@
+{{- if .Values.driftJob.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.driftJob.serviceAccountName }}
+  labels:
+    {{- include "inference-api.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+---
+# Compares the last LOOKBACK_HOURS of scored claims with the training
+# baseline and publishes the Population Stability Index per feature to
+# CloudWatch. Daily, because each run scans its whole window in Logs Insights:
+# hourly runs over a 24-hour window would pay for every hour 24 times.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: claims-drift-job
+  labels:
+    {{- include "inference-api.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.driftJob.schedule | quote }}
+  timeZone: Etc/UTC
+  # A slow run must not overlap the next one and double-publish.
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 900
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 900
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: claims-drift-job
+            app.kubernetes.io/instance: {{ .Release.Name }}
+        spec:
+          serviceAccountName: {{ .Values.driftJob.serviceAccountName }}
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: drift
+              image: {{ include "inference-api.image" .Values.driftJob.image }}
+              env:
+                - name: AWS_REGION
+                  value: {{ required "region is required" .Values.region | quote }}
+                - name: LOG_GROUP
+                  value: {{ required "driftJob.logGroup is required" .Values.driftJob.logGroup | quote }}
+                - name: BASELINE_S3_URI
+                  value: {{ required "driftJob.baselineS3Uri is required" .Values.driftJob.baselineS3Uri | quote }}
+                - name: LOOKBACK_HOURS
+                  value: {{ .Values.driftJob.lookbackHours | quote }}
+                - name: MIN_SAMPLES
+                  value: {{ .Values.driftJob.minSamples | quote }}
+                - name: METRIC_NAMESPACE
+                  value: {{ required "driftJob.metricNamespace is required" .Values.driftJob.metricNamespace | quote }}
+              resources:
+                {{- toYaml .Values.driftJob.resources | nindent 16 }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+{{- end }}

@@ -1,0 +1,5 @@
+# Test and lint tooling. Kept out of requirements.txt so it never ships in the
+# runtime image.
+-r requirements.txt
+pytest==9.2.0
+httpx==0.29.0

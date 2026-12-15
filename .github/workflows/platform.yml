@@ -1,0 +1,43 @@
+name: platform
+
+# Installs the cluster platform: load balancing, storage, monitoring and the
+# vector store. Separate from application deploys, so shipping a service never
+# upgrades Prometheus underneath it. Also runs weekly, so manual changes in
+# the cluster are reverted to the pinned versions.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "deploy/platform/**"
+      - ".github/workflows/platform.yml"
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  install:
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-24.04
+    environment: dev
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Load deploy configuration
+        run: aws ssm get-parameter --name /aws-ml-platform/dev/deploy/environment --with-decryption --query Parameter.Value --output text >> "$GITHUB_ENV"
+      - run: aws eks update-kubeconfig --name "$CLUSTER_NAME" --region "$AWS_REGION"
+      - run: deploy/platform/install.sh

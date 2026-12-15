@@ -1,0 +1,96 @@
+name: ci
+
+# Every step is a Makefile target, so `make lint test helm-lint tf-validate`
+# locally is the same check.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TF_VERSION: 1.14.9
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - run: pip install -r requirements-dev.txt
+      - run: make lint test-contract
+
+  inference-api:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: services/inference-api/requirements-dev.txt
+      - run: pip install -r services/inference-api/requirements-dev.txt
+      - run: make test-api
+
+  ml:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: ml/requirements-dev.txt
+      - run: pip install -r ml/requirements-dev.txt
+      # Trains, evaluates and serves a real model on synthetic data, and
+      # builds the SageMaker pipeline definition against stubbed AWS.
+      - run: make test-ml
+
+  helm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+      - run: make helm-lint
+      # Server-side dry run against a real API server: catches schema errors,
+      # removed API versions and admission rejections that client-side
+      # linting cannot see.
+      - uses: helm/kind-action@v1
+        with:
+          node_image: kindest/node:v1.36.4
+      - name: Install the CRDs the chart depends on, at the version the platform runs
+        run: |
+          source deploy/platform/versions.env
+          helm pull oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack --version "$KPS_VERSION" --untar --untardir .build
+          kubectl apply --server-side -f .build/kube-prometheus-stack/charts/crds/crds/
+      - name: Validate against the API server
+        run: |
+          kubectl apply -f deploy/platform/namespaces.yaml
+          kubectl apply --dry-run=server -n inference -f .build/rendered.yaml
+
+  terraform:
+    runs-on: ubuntu-24.04
+    env:
+      # Both stacks share one provider download.
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.build/terraform-plugins
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - run: mkdir -p "$TF_PLUGIN_CACHE_DIR"
+      - run: make tf-validate

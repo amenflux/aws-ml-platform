@@ -1,0 +1,14 @@
+# Cluster name, region and VPC ID are environment-specific and passed by
+# install.sh. Credentials come from EKS Pod Identity (infra/modules/eks).
+replicaCount: 2
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+podDisruptionBudget:
+  maxUnavailable: 1
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 256Mi

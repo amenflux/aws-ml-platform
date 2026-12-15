@@ -1,0 +1,5 @@
+# Runtime for pipeline.py and deploy_endpoint.py (run from CI or a laptop).
+# The step scripts do not use these: they run inside the SageMaker
+# scikit-learn 1.9 container, which brings its own pandas/numpy/sklearn.
+sagemaker==3.32.0
+-r requirements-promote.txt

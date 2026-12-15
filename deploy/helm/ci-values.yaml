@@ -1,0 +1,21 @@
+# Placeholder values standing in for what Terraform publishes to SSM, so the
+# chart can be linted and dry-run validated in CI. Never deployed.
+region: eu-central-1
+image:
+  repository: 123456789012.dkr.ecr.eu-central-1.amazonaws.com/aws-ml-platform/inference-api
+  tag: abc1234
+config:
+  DEFAULT_MODEL: eu.amazon.nova-lite-v1:0
+  EMBEDDING_MODEL: amazon.titan-embed-text-v2:0
+  CLAIMS_ENDPOINT_NAME: claims-triage
+  BEDROCK_GUARDRAIL_ID: gr123
+  BEDROCK_GUARDRAIL_VERSION: "1"
+networkPolicy:
+  vpcCidr: 10.40.0.0/16
+driftJob:
+  image:
+    repository: 123456789012.dkr.ecr.eu-central-1.amazonaws.com/aws-ml-platform/claims-drift-job
+    tag: abc1234
+  metricNamespace: ClaimsTriage
+  logGroup: /aws/containerinsights/aws-ml-platform-dev/application
+  baselineS3Uri: s3://bucket/claims-triage/serving/baseline.json

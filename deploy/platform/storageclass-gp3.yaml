@@ -1,0 +1,19 @@
+# gp3 through the EBS CSI driver, encrypted, and the cluster default. The
+# in-tree gp2 class EKS ships with is deprecated, and gp3 gives the same
+# baseline performance for less.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  encrypted: "true"
+  fsType: ext4
+reclaimPolicy: Retain
+# Wait for the pod to be scheduled before creating the volume, so the volume
+# lands in the same availability zone as the node that mounts it.
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true

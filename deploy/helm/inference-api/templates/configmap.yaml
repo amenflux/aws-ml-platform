@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "inference-api.name" . }}
+  labels:
+    {{- include "inference-api.labels" . | nindent 4 }}
+data:
+  {{- range $key := list "DEFAULT_MODEL" "EMBEDDING_MODEL" "CLAIMS_ENDPOINT_NAME" }}
+  {{- $_ := required (printf "config.%s is required" $key) (index $.Values.config $key) }}
+  {{- end }}
+  {{- range $key, $value := .Values.config }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}

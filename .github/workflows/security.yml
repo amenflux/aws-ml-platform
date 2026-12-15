@@ -1,0 +1,52 @@
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Weekly, so newly published CVEs surface even when nothing changes.
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  iac:
+    name: Checkov (Terraform, Kubernetes, Dockerfiles, workflows)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: azure/setup-helm@v5
+      - run: pip install checkov==3.4.15
+      # Renders the chart first, so manifests are scanned as deployed. Skips
+      # are listed in .checkov.yaml, each with its reason.
+      - run: make scan
+
+  dependencies:
+    name: Trivy (dependencies and misconfiguration)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  secrets:
+    name: Gitleaks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Full history: a secret committed and later deleted is still leaked.
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

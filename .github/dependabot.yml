@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: pip
+    directories: ["/", "/services/inference-api", "/ml", "/ml/claims_triage/drift", "/loadgen"]
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directories: ["/services/inference-api", "/ml/claims_triage/drift", "/loadgen"]
+    schedule: { interval: weekly }
+  - package-ecosystem: terraform
+    directories: ["/infra/bootstrap", "/infra/envs/dev", "/infra/modules/*"]
+    schedule: { interval: weekly }

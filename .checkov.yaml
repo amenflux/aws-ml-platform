@@ -1,0 +1,46 @@
+# Checkov configuration. Every skip is a decision, so each carries its reason.
+# Anything not listed here fails CI.
+framework:
+  - terraform
+  - kubernetes
+  - dockerfile
+  - github_actions
+skip-check:
+  # Registry modules are pinned to exact versions, which the registry never
+  # republishes; commit-hash pinning adds nothing for them.
+  - CKV_TF_1
+  # The apply role needs AdministratorAccess because it creates IAM roles. It
+  # is reachable only from the reviewed "dev" GitHub environment (bootstrap).
+  - CKV_AWS_274
+  # KMS key policies use "*" as the resource to mean "this key"; they are not
+  # wildcard grants. Flagged by all three of these checks.
+  - CKV_AWS_109
+  - CKV_AWS_111
+  - CKV_AWS_356
+  # Dev keeps logs 30-90 days for cost. Production sets retention through the
+  # same variables.
+  - CKV_AWS_338
+  # The AZ list is sliced to az_count, so new zones cannot widen it.
+  - CKV_AWS_394
+  # Nothing consumes object events on these buckets; CloudTrail covers
+  # access audit, so per-bucket access logging and notifications are not used.
+  - CKV2_AWS_62
+  - CKV_AWS_18
+  # Single-region dev environment; state and artefacts are versioned instead.
+  - CKV_AWS_144
+  # Helm sets the namespace at install time; rendered templates carry none.
+  - CKV_K8S_21
+  # ECR tags are immutable, so a tag already pins one image; IfNotPresent
+  # avoids a registry round trip on every pod start.
+  - CKV_K8S_15
+  - CKV_K8S_43
+  # No CPU limits by design: limits throttle latency-sensitive pods even when
+  # the node has idle CPU. Requests reserve capacity; memory stays limited.
+  - CKV_K8S_11
+  # Kubernetes ignores Docker HEALTHCHECK; liveness and readiness probes in
+  # the pod spec do that job.
+  - CKV_DOCKER_2
+  # The SSM deploy configuration holds identifiers and ARNs, not secrets. It is
+  # encrypted with the AWS-managed key; a customer-managed key would only add
+  # a KMS grant to every reader.
+  - CKV_AWS_337

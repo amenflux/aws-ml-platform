@@ -1,0 +1,5 @@
+# Repository-wide tooling: one Ruff for every Python package (ruff.toml), and
+# pytest for the cross-package contract tests. Watched by Dependabot, so local
+# runs and CI stay on the same versions.
+ruff==0.17.7
+pytest==9.2.0

@@ -1,0 +1,42 @@
+# Single replica: the corpus is rebuildable from source documents, so a
+# restart costs a re-ingest, not data. Move to replicaCount 3 with
+# replication_factor 2 when the corpus is no longer cheap to rebuild.
+replicaCount: 1
+
+# The unprivileged image skips the chart's root init container that chowns the
+# volume, which the namespace's restricted Pod Security level would reject.
+image:
+  useUnprivilegedImage: true
+updateVolumeFsOwnership: false
+
+persistence:
+  storageClassName: gp3
+  size: 20Gi
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 1Gi
+  limits:
+    memory: 2Gi
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 2000
+  fsGroup: 3000
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+metrics:
+  serviceMonitor:
+    enabled: true
+
+config:
+  telemetry_disabled: true

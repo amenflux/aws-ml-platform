@@ -1,0 +1,101 @@
+{{- if .Values.prometheusRules.enabled }}
+{{- $runbooks := "https://github.com/amenflux/aws-ml-platform/blob/main/docs/runbooks" }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "inference-api.name" . }}
+  labels:
+    {{- include "inference-api.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: inference-api.service
+      rules:
+        - alert: InferenceApiHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{job="{{ include "inference-api.name" . }}", status="5xx"}[5m]))
+              /
+            sum(rate(http_requests_total{job="{{ include "inference-api.name" . }}"}[5m])) > 0.05
+          for: 10m
+          labels:
+            severity: page
+          annotations:
+            summary: More than 5% of API requests are failing
+            runbook_url: {{ $runbooks }}/inference-api-errors.md
+
+        - alert: LlmLatencyHigh
+          expr: |
+            histogram_quantile(0.95, sum by (le, model) (rate(llm_request_duration_seconds_bucket[5m]))) > 13
+          for: 15m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "p95 model latency for {{ "{{ $labels.model }}" }} is above 13s"
+            description: Compare with InvocationLatency on the AWS dashboard to tell Bedrock slowness from service slowness.
+            runbook_url: {{ $runbooks }}/bedrock-throttling.md
+
+        # Requests waiting on the model per replica. Sustained growth means
+        # arrivals outpace completions, the earliest saturation signal there is.
+        - alert: LlmRequestsSaturated
+          expr: |
+            sum(llm_requests_in_flight) / count(up{job="{{ include "inference-api.name" . }}"} == 1) > 8
+          for: 10m
+          labels:
+            severity: ticket
+          annotations:
+            summary: Model calls are queuing up in the API pods
+            runbook_url: {{ $runbooks }}/bedrock-throttling.md
+
+    - name: inference-api.genai
+      rules:
+        - alert: GuardrailInterventionSpike
+          expr: |
+            sum(rate(llm_guardrail_interventions_total[15m]))
+              /
+            sum(rate(llm_request_duration_seconds_count[15m])) > 0.2
+          for: 15m
+          labels:
+            severity: ticket
+          annotations:
+            summary: The guardrail is blocking over 20% of requests
+            description: Either a prompt-attack campaign or a policy change that is too strict. Check which filter fires in the Bedrock invocation logs.
+
+        - alert: RagRetrievalDegraded
+          expr: |
+            sum(rate(rag_low_confidence_total[30m]))
+              /
+            sum(rate(rag_top_score_count[30m])) > 0.3
+          for: 30m
+          labels:
+            severity: ticket
+          annotations:
+            summary: Over 30% of questions find nothing relevant in the corpus
+            description: The indexed documents no longer cover what people ask. Re-ingest or extend the corpus.
+
+    - name: inference-api.claims
+      rules:
+        - alert: ClaimsScoringFailing
+          expr: sum(rate(claims_scoring_errors_total[5m])) > 0
+          for: 10m
+          labels:
+            severity: page
+          annotations:
+            summary: Claims cannot be scored by the SageMaker endpoint
+            runbook_url: {{ $runbooks }}/claims-endpoint.md
+
+        # Prediction drift, live. If the share of claims sent to review moves
+        # by 15 points against its weekly norm while traffic is steady, the
+        # inputs have most likely shifted; the drift job will say which ones.
+        - alert: ClaimsRoutingShift
+          expr: |
+            abs(
+              sum(rate(claims_routed_total{route="specialist_review"}[6h])) / sum(rate(claims_routed_total[6h]))
+              -
+              sum(rate(claims_routed_total{route="specialist_review"}[7d])) / sum(rate(claims_routed_total[7d]))
+            ) > 0.15
+          for: 1h
+          labels:
+            severity: ticket
+          annotations:
+            summary: The share of claims routed to specialist review has shifted
+            runbook_url: {{ $runbooks }}/claims-drift.md
+{{- end }}

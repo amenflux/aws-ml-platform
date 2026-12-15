@@ -1,0 +1,83 @@
+name: terraform
+
+# Plan on every pull request that touches infrastructure; apply the reviewed
+# plan from main through the "dev-infra" environment, which requires approval.
+# Only that environment can assume the apply role; application deploys run in
+# "dev" and cannot.
+# The AWS jobs run only once the repository is connected to an account
+# (the role ARNs are set as variables), so forks and fresh clones stay green.
+
+on:
+  pull_request:
+    paths: ["infra/**", ".github/workflows/terraform.yml"]
+  push:
+    branches: [main]
+    paths: ["infra/**", ".github/workflows/terraform.yml"]
+
+permissions:
+  contents: read
+  id-token: write # OIDC token for AWS; no stored credentials
+
+concurrency:
+  # Never run two plans or applies against the same state at once.
+  group: terraform-dev
+  cancel-in-progress: false
+
+env:
+  TF_VERSION: 1.14.9
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  WORKING_DIR: infra/envs/dev
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request' && vars.AWS_PLAN_ROLE_ARN != ''
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: ${{ env.WORKING_DIR }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - run: terraform init -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}"
+      - run: terraform plan -no-color -lock-timeout=5m -out=tfplan
+        env:
+          # A JSON list, e.g. ["203.0.113.10/32"]
+          TF_VAR_api_allowed_cidrs: ${{ vars.API_ALLOWED_CIDRS }}
+      - name: Publish the plan for review
+        run: |
+          {
+            echo "### Terraform plan — dev"
+            echo '```'
+            terraform show -no-color tfplan | tail -c 60000
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  apply:
+    if: github.event_name == 'push' && vars.AWS_APPLY_ROLE_ARN != ''
+    runs-on: ubuntu-24.04
+    environment: dev-infra
+    defaults:
+      run:
+        working-directory: ${{ env.WORKING_DIR }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - run: terraform init -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}"
+      - run: terraform plan -no-color -lock-timeout=5m -out=tfplan
+        env:
+          # A JSON list, e.g. ["203.0.113.10/32"]
+          TF_VAR_api_allowed_cidrs: ${{ vars.API_ALLOWED_CIDRS }}
+      - run: terraform apply -no-color -lock-timeout=5m tfplan

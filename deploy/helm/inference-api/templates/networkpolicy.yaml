@@ -1,0 +1,61 @@
+{{- if .Values.networkPolicy.enabled }}
+# Default deny for the API pods, then only the traffic they need. Enforced by
+# the VPC CNI's network policy agent (enabled in the EKS module).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "inference-api.name" . }}
+  labels:
+    {{- include "inference-api.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "inference-api.selectorLabels" . | nindent 6 }}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    # The internal load balancer targets pods by IP from its ENIs in the VPC,
+    # and Prometheus scrapes /metrics. With the VPC CNI, pods also take VPC
+    # addresses, so the CIDR rule admits any in-VPC caller on the API port:
+    # that is intended for an internal API. What this policy constrains
+    # tightly is egress, below.
+    - from:
+        - ipBlock:
+            cidr: {{ required "networkPolicy.vpcCidr is required" .Values.networkPolicy.vpcCidr }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 8000
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: qdrant
+      ports:
+        - port: 6333
+    # Bedrock, SageMaker Runtime and STS through the VPC interface endpoints.
+    - to:
+        - ipBlock:
+            cidr: {{ .Values.networkPolicy.vpcCidr }}
+      ports:
+        - port: 443
+    # The EKS Pod Identity agent, which serves the pod's AWS credentials on a
+    # link-local address. Without this rule every AWS call fails to sign.
+    - to:
+        - ipBlock:
+            cidr: 169.254.170.23/32
+      ports:
+        - port: 80
+{{- end }}

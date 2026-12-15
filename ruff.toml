@@ -1,0 +1,13 @@
+# One lint and format configuration for every Python package in the repository.
+# The rule set is pinned explicitly so a Ruff upgrade cannot silently change
+# what CI enforces.
+target-version = "py311"
+line-length = 100
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+# The formatter owns line length.
+ignore = ["E501"]
+
+[lint.isort]
+known-first-party = ["app", "claims_triage"]

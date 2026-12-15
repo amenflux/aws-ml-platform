@@ -1,0 +1,3 @@
+# Promotion only needs boto3; kept separate so ml-promote does not install the
+# SageMaker SDK and its data-science dependencies.
+boto3==1.45.0

@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: inference
+  labels:
+    # Restricted Pod Security: non-root, no privilege escalation, no host
+    # access. The API, Qdrant and the drift job all run within it.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    # node-exporter needs host access, so this namespace cannot be restricted.
+    pod-security.kubernetes.io/enforce: privileged

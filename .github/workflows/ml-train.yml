@@ -1,0 +1,56 @@
+name: ml-train
+
+# Upserts the SageMaker Pipeline definition from code and starts a run whenever
+# model code changes. A run ends with a candidate in the Model Registry as
+# PendingManualApproval; nothing is served until someone approves it and runs
+# ml-promote.
+
+on:
+  push:
+    branches: [main]
+    # Only what the pipeline ships or defines. The drift job, the promotion
+    # script and the data generator do not change what gets trained.
+    paths:
+      - "ml/claims_triage/steps/**"
+      - "ml/claims_triage/pipeline.py"
+      - "ml/claims_triage/claim_schema.py"
+      - "ml/claims_triage/population_stability.py"
+      - "ml/requirements.txt"
+      - ".github/workflows/ml-train.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: ml-dev
+  cancel-in-progress: false
+
+jobs:
+  train:
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-24.04
+    environment: dev
+    defaults:
+      run:
+        working-directory: ml
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      # The deploy role cannot read IAM; Terraform owns and validates the role.
+      SAGEMAKER_VALIDATE_ROLE: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: ml/requirements.txt
+      - run: pip install -r requirements.txt
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Load deploy configuration
+        run: aws ssm get-parameter --name /aws-ml-platform/dev/deploy/environment --with-decryption --query Parameter.Value --output text >> "$GITHUB_ENV"
+      - run: python claims_triage/pipeline.py --upsert --start

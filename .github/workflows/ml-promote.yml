@@ -1,0 +1,46 @@
+name: ml-promote
+
+# Serves the newest model version a person has approved in the Model Registry.
+# Manual by design, and gated twice: the approval in the registry, and the
+# required reviewer on the "dev" environment. Rolling back is the same
+# operation: approve the previous version (and reject the bad one), then run
+# this again.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: ml-dev
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-24.04
+    environment: dev
+    defaults:
+      run:
+        working-directory: ml
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: ml/requirements-promote.txt
+      # Promotion is plain boto3; the SageMaker SDK and its dependencies are
+      # only needed to build the pipeline.
+      - run: pip install -r requirements-promote.txt
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Load deploy configuration
+        run: aws ssm get-parameter --name /aws-ml-platform/dev/deploy/environment --with-decryption --query Parameter.Value --output text >> "$GITHUB_ENV"
+      - run: python claims_triage/deploy_endpoint.py
