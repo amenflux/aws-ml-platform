@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.15-slim
 
 # Don't write .pyc files, and stream logs straight out instead of buffering them
 # (so `docker logs` shows output in real time).
