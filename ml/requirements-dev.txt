@@ -4,7 +4,7 @@
 # tests unpickles the same way it would on an endpoint.
 scikit-learn==1.9.1
 pandas==3.1.2
-numpy==2.4.6
+numpy==2.5.5
 joblib==1.6.0
 
 pytest==9.2.0
