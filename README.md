@@ -1,5 +1,10 @@
 # AWS ML Platform
 
+> **Public preview.** A rebuilt version of a platform from a client engagement:
+> no client code, data or configuration. CI checks everything up to the AWS
+> boundary (tests, scans, Terraform validation, the Helm chart against a real
+> Kubernetes API server); the AWS jobs run once an account is connected.
+
 A production-grade platform on AWS for running both generative-AI and classic
 machine-learning workloads: a retrieval-augmented document assistant on Amazon
 Bedrock, and a claims-triage classifier trained with SageMaker Pipelines and
@@ -55,9 +60,9 @@ flowchart LR
 | [`ml/`](ml) | Claims-triage SageMaker pipeline, promotion script and drift job ([details](ml/README.md)) |
 | [`infra/`](infra) | Terraform: bootstrap (state, OIDC), modules (network, EKS, ML, observability), `envs/dev` |
 | [`deploy/helm/inference-api`](deploy/helm/inference-api) | Application chart: Deployment, HPA, PDB, ingress, NetworkPolicy, ServiceMonitor, alert rules, dashboards, drift CronJob |
-| [`deploy/platform`](deploy/platform) | Pinned cluster add-ons: AWS Load Balancer Controller, kube-prometheus-stack, Qdrant |
+| [`deploy/platform`](deploy/platform) | Pinned cluster add-ons: AWS Load Balancer Controller, External Secrets, kube-prometheus-stack, Qdrant |
 | [`.github/workflows`](.github/workflows) | CI, security scanning, Terraform plan/apply, deploy, train, promote |
-| [`docs/`](docs) | [Architecture](docs/architecture.md), [decision records](docs/adr), [runbooks](docs/runbooks) |
+| [`docs/`](docs) | [Architecture](docs/architecture.md), [decision records](docs/adr), [runbooks](docs/runbooks), [failure-injection exercises](docs/exercises) and [postmortem template](docs/postmortems/TEMPLATE.md) |
 
 ## How a change ships
 
@@ -230,7 +235,7 @@ route to one SNS topic, and every alert links to its [runbook](docs/runbooks).
 
 ## Tech stack
 
-**AWS:** EKS · Bedrock (Nova, Titan, Guardrails) · SageMaker (Pipelines, Model Registry, serverless inference) · CloudWatch · S3 · KMS · ECR · IAM · SNS · VPC endpoints  
-**Platform:** Terraform · Helm · Kubernetes · GitHub Actions (OIDC) · Prometheus · Alertmanager · Grafana · Qdrant  
+**AWS:** EKS · Bedrock (Nova, Titan, Guardrails) · SageMaker (Pipelines, Model Registry, serverless inference) · CloudWatch · S3 · KMS · Secrets Manager · ECR · IAM · SNS · VPC endpoints  
+**Platform:** Terraform · Helm · Kubernetes · External Secrets · GitHub Actions (OIDC) · Prometheus · Alertmanager · Grafana · Qdrant  
 **Code:** Python 3.11 · FastAPI · Pydantic · scikit-learn · boto3 · pytest · Ruff  
 **Security:** Checkov · Trivy · Gitleaks · Dependabot · Pod Security Standards · NetworkPolicy

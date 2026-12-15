@@ -156,3 +156,35 @@ module "alertmanager_identity" {
     }
   }
 }
+
+# External Secrets copies the platform's secrets from Secrets Manager into
+# Kubernetes Secrets. It can read those secrets and nothing else; the pods that
+# consume them need no AWS access for it.
+module "external_secrets_identity" {
+  source  = "terraform-aws-modules/eks-pod-identity/aws"
+  version = "2.12.0"
+
+  name                 = "${local.name}-external-secrets"
+  attach_custom_policy = true
+
+  policy_statements = [
+    {
+      sid       = "ReadPlatformSecrets"
+      actions   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
+      resources = [for secret in aws_secretsmanager_secret.this : secret.arn]
+    },
+    {
+      sid       = "DecryptPlatformSecrets"
+      actions   = ["kms:Decrypt"]
+      resources = [aws_kms_key.secrets.arn]
+    },
+  ]
+
+  associations = {
+    external_secrets = {
+      cluster_name    = module.eks.cluster_name
+      namespace       = local.namespaces.external_secrets
+      service_account = local.service_accounts.external_secrets
+    }
+  }
+}

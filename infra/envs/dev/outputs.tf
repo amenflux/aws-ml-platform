@@ -47,3 +47,8 @@ output "github_deploy_role_arn" {
 output "vpc_id" {
   value = module.network.vpc_id
 }
+
+output "secret_names" {
+  description = "Secrets Manager secrets to fill once with scripts/set-secret.sh"
+  value       = { for key, secret in aws_secretsmanager_secret.this : key => secret.name }
+}

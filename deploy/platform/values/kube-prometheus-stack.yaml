@@ -45,6 +45,12 @@ grafana:
   serviceAccount:
     # Bound through Pod Identity to a CloudWatch read-only role.
     name: grafana
+  # Admin login from Secrets Manager through External Secrets (ADR 7), instead
+  # of a password the chart generates and only the cluster knows.
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
   persistence:
     enabled: true
     storageClassName: gp3

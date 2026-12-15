@@ -15,3 +15,13 @@ metadata:
   labels:
     # node-exporter needs host access, so this namespace cannot be restricted.
     pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: external-secrets
+  labels:
+    # The operator, its webhook and cert controller all run non-root with a
+    # read-only root filesystem, so the restricted level holds here too.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

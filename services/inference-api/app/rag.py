@@ -41,9 +41,24 @@ CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "150"))
 # — or worse, invites it to improvise from whatever weakly-related text came back.
 MIN_SCORE = float(os.getenv("RAG_MIN_SCORE", "0.25"))
 
+
+def qdrant_api_key() -> str | None:
+    """The Qdrant API key, read from the file QDRANT_API_KEY_FILE names.
+
+    In the cluster the key is a mounted Secret (ADR 7): a file is not visible
+    in the pod spec or the process environment the way a variable is. Locally
+    Qdrant runs without a key and the variable is unset.
+    """
+    path = os.getenv("QDRANT_API_KEY_FILE")
+    if not path:
+        return None
+    with open(path, encoding="utf-8") as key_file:
+        return key_file.read().strip() or None
+
+
 # "location" accepts a URL or ":memory:", which gives the tests a real Qdrant
 # engine in-process rather than a mock.
-qdrant = QdrantClient(location=QDRANT_URL)
+qdrant = QdrantClient(location=QDRANT_URL, api_key=qdrant_api_key())
 
 # Which model produces the vectors is configuration (see llm.py). The vector
 # store never needs to know: the collection is sized from the first embedding.

@@ -67,6 +67,10 @@ spec:
           env:
             - name: AWS_REGION
               value: {{ required "region is required" .Values.region | quote }}
+            {{- if .Values.qdrant.apiKeySecret.name }}
+            - name: QDRANT_API_KEY_FILE
+              value: /var/run/secrets/qdrant/{{ .Values.qdrant.apiKeySecret.key }}
+            {{- end }}
           # Liveness checks the process only; readiness checks dependencies.
           # Mixing them would restart healthy pods during a vector store outage.
           livenessProbe:
@@ -103,7 +107,26 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- if .Values.qdrant.apiKeySecret.name }}
+            - name: qdrant-api-key
+              mountPath: /var/run/secrets/qdrant
+              readOnly: true
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        {{- with .Values.qdrant.apiKeySecret }}
+        {{- if .name }}
+        # Synced from Secrets Manager by External Secrets (ADR 7).
+        - name: qdrant-api-key
+          secret:
+            secretName: {{ .name }}
+            # Read-only for the pod's group (fsGroup) and no one else: the
+            # process runs as a non-root user that does not own the file.
+            defaultMode: 0440
+            items:
+              - key: {{ .key }}
+                path: {{ .key }}
+        {{- end }}
+        {{- end }}

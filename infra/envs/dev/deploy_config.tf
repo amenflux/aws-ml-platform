@@ -52,6 +52,8 @@ locals {
     CLAIMS_ENDPOINT_NAME    = local.claims_model
     INFERENCE_API_IMAGE     = aws_ecr_repository.this["inference-api"].repository_url
     DRIFT_JOB_IMAGE         = aws_ecr_repository.this["claims-drift-job"].repository_url
+    QDRANT_API_KEY_SECRET   = aws_secretsmanager_secret.this["qdrant-api-key"].name
+    GRAFANA_ADMIN_SECRET    = aws_secretsmanager_secret.this["grafana-admin"].name
   }
 }
 

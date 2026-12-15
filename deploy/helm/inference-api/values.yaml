@@ -31,6 +31,14 @@ config:
   BEDROCK_GUARDRAIL_ID: ""
   BEDROCK_GUARDRAIL_VERSION: ""
 
+# Qdrant requires an API key in the cluster. External Secrets keeps this
+# Kubernetes Secret in sync with Secrets Manager (deploy/platform/secrets.yaml);
+# the key is mounted as a file. Empty name: no key (local development).
+qdrant:
+  apiKeySecret:
+    name: qdrant-api-key
+    key: api-key
+
 resources:
   requests:
     cpu: 250m

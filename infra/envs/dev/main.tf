@@ -12,14 +12,23 @@ locals {
   drift_metric_namespace = "ClaimsTriage"
 
   namespaces = {
-    inference  = "inference"
-    monitoring = "monitoring"
+    inference        = "inference"
+    monitoring       = "monitoring"
+    external_secrets = "external-secrets"
   }
   service_accounts = {
-    inference_api = "inference-api"
-    drift_job     = "claims-drift-job"
-    grafana       = "grafana"
-    alertmanager  = "alertmanager"
+    inference_api    = "inference-api"
+    drift_job        = "claims-drift-job"
+    grafana          = "grafana"
+    alertmanager     = "alertmanager"
+    external_secrets = "external-secrets"
+  }
+
+  # Secrets Manager secrets (secrets.tf), by short name. The values are set
+  # outside Terraform with scripts/set-secret.sh.
+  secrets = {
+    qdrant-api-key = "API key Qdrant requires from every caller"
+    grafana-admin  = "Grafana admin login, JSON with admin-user and admin-password"
   }
 }
 

@@ -12,6 +12,7 @@
    - `AccessDeniedException` → IAM. Check that the Pod Identity association exists (`aws eks list-pod-identity-associations --cluster-name <cluster>`) and that the NetworkPolicy still allows `169.254.170.23:80`.
    - `ValidationException` → bad model ID or guardrail version in the ConfigMap. Did the last deploy change `config.*`?
    - `ConnectionError` / `ResponseHandlingException` → Qdrant. `kubectl -n inference get pods -l app.kubernetes.io/name=qdrant`.
+   - `UnexpectedResponse` with status 401 or 403 → the API and Qdrant hold different API keys, usually after a rotation. See [rotate-secrets.md](rotate-secrets.md).
 3. **Did it start with a deploy?** `helm -n inference history inference-api`.
 
 ## Mitigate

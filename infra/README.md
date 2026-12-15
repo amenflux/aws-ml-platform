@@ -57,7 +57,18 @@ state.
    `/aws-ml-platform/dev/deploy/` (`deploy_config.tf`) and read at run time,
    so a value is defined once and cannot drift between layers.
 
-4. **Bedrock model access:** confirm the account can invoke Amazon Nova Lite
+4. **Secrets:** give the two Secrets Manager secrets their first value,
+   before the first platform install (which waits for them):
+
+   ```bash
+   scripts/set-secret.sh qdrant-api-key
+   scripts/set-secret.sh grafana-admin
+   ```
+
+   Terraform created the secrets and their KMS key but holds no value, so
+   nothing secret is in state ([ADR 7](../docs/adr/0007-secrets-manager-with-external-secrets.md)).
+
+5. **Bedrock model access:** confirm the account can invoke Amazon Nova Lite
    (through the `eu.` inference profile) and Titan Text Embeddings V2 in
    eu-central-1. Check the Bedrock console's model catalogue for any terms to
    accept on first use.

@@ -34,9 +34,25 @@ containerSecurityContext:
   capabilities:
     drop: ["ALL"]
 
+# Every caller needs the API key. It comes from the qdrant-api-key Secret that
+# External Secrets keeps in sync with Secrets Manager (ADR 7); read at start,
+# so a rotation takes effect on restart (docs/runbooks/rotate-secrets.md).
+env:
+  - name: QDRANT__SERVICE__API_KEY
+    valueFrom:
+      secretKeyRef:
+        name: qdrant-api-key
+        key: api-key
+
 metrics:
   serviceMonitor:
     enabled: true
+    # /metrics is behind the API key too.
+    authorization:
+      type: Bearer
+      credentials:
+        name: qdrant-api-key
+        key: api-key
 
 config:
   telemetry_disabled: true

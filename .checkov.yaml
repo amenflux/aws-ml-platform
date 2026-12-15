@@ -44,3 +44,8 @@ skip-check:
   # encrypted with the AWS-managed key; a customer-managed key would only add
   # a KMS grant to every reader.
   - CKV_AWS_337
+  # The two Secrets Manager secrets are rotated by scripts/set-secret.sh and
+  # the rotate-secrets runbook, because both consumers (Qdrant, Grafana) need a
+  # restart to pick up a new value. A rotation Lambda would change the value
+  # without restarting them and break every caller until someone did.
+  - CKV2_AWS_57

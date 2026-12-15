@@ -77,10 +77,25 @@ jobs:
           source deploy/platform/versions.env
           helm pull oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack --version "$KPS_VERSION" --untar --untardir .build
           kubectl apply --server-side -f .build/kube-prometheus-stack/charts/crds/crds/
+      - name: Install the External Secrets CRDs, at the version the platform runs
+        run: |
+          source deploy/platform/versions.env
+          helm template external-secrets external-secrets \
+            --repo https://charts.external-secrets.io --version "$ESO_VERSION" \
+            --show-only templates/crds/clustersecretstore.yaml \
+            --show-only templates/crds/externalsecret.yaml \
+            | kubectl apply --server-side -f -
+          kubectl wait --for=condition=Established --timeout=60s \
+            crd/clustersecretstores.external-secrets.io crd/externalsecrets.external-secrets.io
       - name: Validate against the API server
         run: |
           kubectl apply -f deploy/platform/namespaces.yaml
           kubectl apply --dry-run=server -n inference -f .build/rendered.yaml
+          AWS_REGION=eu-central-1 \
+          QDRANT_API_KEY_SECRET=aws-ml-platform-dev/qdrant-api-key \
+          GRAFANA_ADMIN_SECRET=aws-ml-platform-dev/grafana-admin \
+            envsubst '${AWS_REGION} ${QDRANT_API_KEY_SECRET} ${GRAFANA_ADMIN_SECRET}' \
+            <deploy/platform/secrets.yaml | kubectl apply --dry-run=server -f -
 
   terraform:
     runs-on: ubuntu-24.04
