@@ -2,7 +2,7 @@
 # is in the build context:
 #
 #   docker build -f ml/claims_triage/drift/Dockerfile -t claims-drift ml/claims_triage
-FROM python:3.11-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
